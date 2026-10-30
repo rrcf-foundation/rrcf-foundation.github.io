@@ -138,8 +138,13 @@ nav.links .icon { width: 14px; height: 14px; }
 }
 .resource-links a:hover { color: var(--accent-strong); border-color: var(--accent); text-decoration: none; }
 .resource-links .icon { width: 15px; height: 15px; }
-.hero-img { margin: 0; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); }
+.hero-img { margin: 0; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); transform: scale(1.02); }
+.hero-img-trigger { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
 .hero-img img { display: block; width: 100%; height: auto; }
+.hero-image-dialog { position: fixed; max-width: none; max-height: none; width: auto; height: auto; padding: 0; border: 0; overflow: visible; background: transparent; }
+.hero-image-dialog::backdrop { background: rgba(0, 0, 0, .82); cursor: zoom-out; }
+.hero-image-dialog img { display: block; max-width: 96vw; max-height: 92vh; width: auto; height: auto; object-fit: contain; border-radius: 8px; }
+.hero-image-dialog-close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .65); color: #fff; font-size: 26px; line-height: 1; cursor: pointer; }
 .hero-compact { padding: 54px 0 46px; text-align: left; }
 .hero-compact .lead { margin-bottom: 24px; }
 .hero-compact .hero-actions { margin-bottom: 0; }
