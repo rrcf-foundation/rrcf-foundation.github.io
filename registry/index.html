@@ -17,6 +17,12 @@ nav.links a { font-size: 13.5px; }
 .inline-note a { font-weight: 700; color: var(--accent); }
 .inline-note a:hover { text-decoration: underline; }
 .guidance-list code { font-weight: 700; color: var(--accent); }
+.status-available { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.status-unverified { color: var(--dim); }
+.status-missing { color: var(--dim); text-decoration: line-through; opacity: .7; }
+.status-official { color: var(--accent); border-color: var(--accent); }
+.sim-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#robots-state { color: var(--dim); font-size: 14px; margin: 12px 0 0; }
 </style>
 </head>
 <body>
@@ -24,6 +30,7 @@ nav.links a { font-size: 13.5px; }
 window.RRCF_NAV_LINKS = [
   { href: '../index.html#rrca',                                              icon: 'cpu',      label: 'Architecture' },
   { href: '#catalog',                                                        icon: 'database', label: 'Catalog' },
+  { href: '#robots',                                                         icon: 'database', label: 'Robot models' },
   { href: '#publish',                                                        icon: 'doc',      label: 'Publish' },
   { href: 'https://github.com/rrcf-foundation/RRCF/tree/main/registry',    icon: 'github',   label: 'Source' },
 ];
@@ -64,6 +71,22 @@ window.RRCF_NAV_LINKS = [
       </table>
     </div>
     <p class="inline-note">Machine-readable catalog: <a href="catalog.json"><code>registry/catalog.json</code></a>. Authoritative entries live in the <a href="https://github.com/rrcf-foundation/RRCF/tree/main/registry">Foundation repository</a>.</p>
+  </div>
+</section>
+
+<section id="robots">
+  <div class="container">
+    <div class="eyebrow"><span class="icon" data-icon="database"></span>Robot models</div>
+    <h2>Robots and their simulation models</h2>
+    <p class="section-sub">Generated from <code>registry/robots.json</code> in the RRCF repository. Entries are classified by what they are. <code>marsgeo.botler</code> is a declaration only; its model files are not published.</p>
+    <div class="table-wrap">
+      <table class="stack-table registry-table" id="robots-table" hidden>
+        <thead><tr><th>Robot</th><th>Source</th><th>Simulators</th><th>Verification</th></tr></thead>
+        <tbody id="robots-body"></tbody>
+      </table>
+    </div>
+    <p id="robots-state">Loading robot models...</p>
+    <p class="inline-note">Machine-readable: <a href="https://raw.githubusercontent.com/rrcf-foundation/RRCF/main/registry/robots.json"><code>robots.json</code></a>. Add an entry with a pull request to the <a href="https://github.com/rrcf-foundation/RRCF/tree/main/registry/robots-simulation">robots-simulation</a> folder.</p>
   </div>
 </section>
 
@@ -155,6 +178,84 @@ probe -> initialize -> activate</pre>
     </div>
   </div>
 </section>
+
+<script>
+(function () {
+  var ROBOTS_URL = 'https://raw.githubusercontent.com/rrcf-foundation/RRCF/main/registry/robots.json';
+  var ENTRY_URL = 'https://github.com/rrcf-foundation/RRCF/tree/main/registry/robots-simulation/';
+  var SIMS = ['mujoco', 'gazebo', 'isaac-sim', 'genesis'];
+  var state = document.getElementById('robots-state');
+  var table = document.getElementById('robots-table');
+  var body = document.getElementById('robots-body');
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = String(text);
+    return e;
+  }
+  function safeClass(v) { return String(v || 'unverified').replace(/[^a-z-]/g, ''); }
+
+  function row(r) {
+    var tr = document.createElement('tr');
+
+    var name = el('td');
+    var link = el('a', '', r.name || r.id);
+    link.href = ENTRY_URL + encodeURIComponent(r.id);
+    name.appendChild(el('strong')).appendChild(link);
+    name.appendChild(document.createElement('br'));
+    name.appendChild(el('code', '', r.id));
+    tr.appendChild(name);
+
+    var src = el('td');
+    src.appendChild(document.createTextNode(r.source_type || ''));
+    if (Array.isArray(r.tags) && r.tags.indexOf('official') !== -1) {
+      src.appendChild(document.createTextNode(' '));
+      src.appendChild(el('span', 'status status-official', 'official'));
+    }
+    tr.appendChild(src);
+
+    var sims = el('td');
+    var chips = el('div', 'sim-chips');
+    var have = r.simulators || {};
+    SIMS.forEach(function (k) {
+      var sim = have[k];
+      if (!sim) return;
+      var chip = el('span', 'status status-' + safeClass(sim.status), k + (sim.format ? ' \u00b7 ' + sim.format : ''));
+      chip.title = (sim.status || 'unverified');
+      chips.appendChild(chip);
+    });
+    sims.appendChild(chips);
+    tr.appendChild(sims);
+
+    var ver = el('td');
+    var vs = (r.verification && r.verification.status) || 'unverified';
+    ver.appendChild(el('span', 'status status-' + (vs === 'verified' ? 'available' : 'unverified'), vs));
+    tr.appendChild(ver);
+    return tr;
+  }
+
+  function fail() {
+    state.textContent = '';
+    state.appendChild(document.createTextNode('Could not load robot models. See the '));
+    var a = el('a', '', 'registry on GitHub');
+    a.href = 'https://github.com/rrcf-foundation/RRCF/tree/main/registry';
+    state.appendChild(a);
+    state.appendChild(document.createTextNode('.'));
+  }
+
+  fetch(ROBOTS_URL)
+    .then(function (res) { if (!res.ok) throw new Error(String(res.status)); return res.json(); })
+    .then(function (data) {
+      var robots = Array.isArray(data && data.robots) ? data.robots : [];
+      if (!robots.length) { state.textContent = 'No robot models yet.'; return; }
+      robots.forEach(function (r) { if (r && r.id) body.appendChild(row(r)); });
+      table.hidden = false;
+      state.hidden = true;
+    })
+    .catch(fail);
+})();
+</script>
 
 </body>
 </html>
